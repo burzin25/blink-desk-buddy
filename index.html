@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Blink</title>
+<style>
+  :root{
+    --ink:#241f3d; --paper:#fffdf8; --blush:#f6c2d4; --sun:#ffd447;
+    --grape:#7c6cf0; --leaf:#43bd85; --alert:#ff6b6b;
+    --shadow: 6px 6px 0 rgba(36,31,61,.55); --r:22px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none}
+  input,textarea{user-select:text}
+  html,body{height:100%;background:transparent;overflow:hidden}
+  body{
+    font-family:'Segoe UI',ui-rounded,system-ui,sans-serif;
+    color:var(--ink);
+  }
+  .widget{
+    width:100%;height:100%;
+    background:var(--paper);
+    border:3px solid var(--ink);
+    border-radius:24px;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  .scroll{overflow-y:auto;flex:1}
+  .scroll::-webkit-scrollbar{width:8px}
+  .scroll::-webkit-scrollbar-thumb{background:#cdc6ee;border-radius:8px}
+  body.compact .scroll, body.compact .datebar, body.compact footer, body.compact h1{display:none}
+  body.compact .stage{padding-bottom:12px;border-bottom:none}
+  body.compact .mini-timer{display:flex}
+  /* ---------- header / eye ---------- */
+  .stage{
+    background:repeating-linear-gradient(-45deg,#f7f3ff 0 14px,#f1ecfc 14px 28px);
+    border-bottom:3px solid var(--ink);
+    padding:26px 20px 14px;
+    text-align:center;
+    position:relative;
+    -webkit-app-region:drag;      /* drag here moves the actual window */
+    flex:0 0 auto;
+  }
+  .stage button,.stage input{-webkit-app-region:no-drag}
+  .grip{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:44px;height:6px;border-radius:99px;background:var(--ink);opacity:.25}
+  .eye-wrap{width:140px;height:100px;margin:0 auto;position:relative}
+  .eye{
+    width:140px;height:96px;background:#fff;border:4px solid var(--ink);
+    border-radius:50%;position:relative;overflow:hidden;
+  }
+  .iris{
+    width:52px;height:52px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#a99bff 0 28%,var(--grape) 60%,#4d3fd1 100%);
+    border:3px solid var(--ink);position:absolute;top:50%;left:50%;
+    transform:translate(-50%,-50%);transition:transform .12s ease-out;
+  }
+  .pupil{width:20px;height:20px;border-radius:50%;background:var(--ink);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+  .glint{width:8px;height:8px;border-radius:50%;background:#fff;position:absolute;top:8px;left:9px}
+  .lid{
+    position:absolute;left:-6px;right:-6px;height:120%;background:var(--blush);
+    border-bottom:4px solid var(--ink);top:-124%;transition:top .16s ease-in;
+    border-radius:0 0 50% 50%;
+  }
+  .eye.blinking .lid{top:-18%}
+  .eye.sleepy .lid{top:-64%}
+  .eye.focused .lid{top:-46%}
+  .eye.alarmed{animation:jitter .35s linear infinite}
+  .eye.alarmed .iris{width:62px;height:62px}
+  .eye.happy .lid{top:-58%;border-radius:0 0 60% 60%}
+  @keyframes jitter{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+  .brow{width:66px;height:11px;background:var(--ink);border-radius:8px;position:absolute;top:-13px;left:37px;transform:rotate(-4deg);transition:transform .2s,top .2s}
+  .eye-wrap.mad .brow{transform:rotate(10deg);top:-5px}
+  .bubble{
+    margin:12px auto 0;max-width:320px;background:#fff;border:3px solid var(--ink);
+    border-radius:16px;padding:8px 12px;font-weight:700;font-size:.88rem;
+    position:relative;min-height:40px;display:flex;align-items:center;justify-content:center;
+  }
+  .bubble::before{content:"";position:absolute;top:-12px;left:50%;margin-left:-8px;border:8px solid transparent;border-bottom-color:var(--ink)}
+  .bubble::after{content:"";position:absolute;top:-7px;left:50%;margin-left:-6px;border:6px solid transparent;border-bottom-color:#fff}
+  h1{font-size:1.15rem;letter-spacing:.3px;margin-top:10px;font-weight:800}
+  .streak{
+    position:absolute;top:14px;right:12px;background:var(--sun);border:3px solid var(--ink);
+    border-radius:999px;padding:3px 11px;font-weight:800;font-size:.78rem;box-shadow:3px 3px 0 var(--ink);
+  }
+  .topbtns{position:absolute;top:12px;left:12px;display:flex;gap:6px}
+  .iconbtn{width:30px;height:30px;padding:0;border-radius:10px;font-size:.85rem;display:flex;align-items:center;justify-content:center}
+  .mini-timer{display:none;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-weight:800;font-size:1.15rem}
+  /* ---------- date bar ---------- */
+  .datebar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:3px solid var(--ink);background:#fff;gap:8px;flex:0 0 auto}
+  .date-label{font-weight:800;font-size:.9rem;text-align:center;flex:1}
+  .chip{font-size:.7rem;font-weight:800;background:var(--leaf);color:#fff;border:2px solid var(--ink);border-radius:999px;padding:1px 8px;margin-left:6px;cursor:pointer}
+  /* ---------- sections ---------- */
+  .body{padding:14px}
+  .card{border:3px solid var(--ink);border-radius:var(--r);background:#fff;box-shadow:4px 4px 0 var(--ink);padding:13px;margin-bottom:14px}
+  .card h2{font-size:.98rem;display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:800}
+  .progress-track{height:15px;border:3px solid var(--ink);border-radius:999px;background:#f0edff;overflow:hidden;margin-bottom:12px}
+  .progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--sun),var(--leaf));transition:width .4s ease}
+  .task-row{display:flex;gap:8px;margin-bottom:10px}
+  input[type=text],input[type=time]{flex:1;border:3px solid var(--ink);border-radius:13px;padding:8px 11px;font:inherit;font-weight:600;background:#fff;min-width:0}
+  input:focus-visible,button:focus-visible{outline:3px dashed var(--grape);outline-offset:2px}
+  button{
+    font-weight:800;font-size:.88rem;border:3px solid var(--ink);border-radius:13px;
+    background:var(--sun);padding:7px 13px;cursor:pointer;box-shadow:3px 3px 0 var(--ink);
+    transition:transform .06s,box-shadow .06s;color:var(--ink);font-family:inherit;
+  }
+  button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+  button.ghost{background:#fff}
+  button.grape{background:var(--grape);color:#fff}
+  button.leaf{background:var(--leaf);color:#fff}
+  button.small{padding:3px 9px;font-size:.78rem;border-width:2px;box-shadow:2px 2px 0 var(--ink)}
+  ul.tasks{list-style:none}
+  ul.tasks li{display:flex;align-items:center;gap:10px;border:2px solid var(--ink);border-radius:13px;padding:8px 9px;margin-bottom:8px;background:#fbfaff}
+  ul.tasks li.done{background:#e8f8f0;opacity:.85}
+  ul.tasks li.done .t-text{text-decoration:line-through;color:#5b8272}
+  .checkbox{width:25px;height:25px;flex:0 0 25px;border:3px solid var(--ink);border-radius:8px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#fff}
+  li.done .checkbox{background:var(--leaf)}
+  .t-text{flex:1;font-weight:700;word-break:break-word;font-size:.9rem}
+  .del{border:none;background:none;box-shadow:none;font-size:.95rem;cursor:pointer;padding:2px 5px}
+  .del:active{transform:none}
+  .empty{text-align:center;font-weight:700;color:#8b84ad;padding:9px 4px;font-size:.88rem}
+  .carry{width:100%;margin-top:4px;background:#fff;font-size:.82rem}
+  /* ---------- timer ---------- */
+  .timer-face{font-size:2.7rem;font-weight:800;text-align:center;letter-spacing:2px;margin:2px 0 10px}
+  .timer-face.running{color:var(--grape)}
+  .timer-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .modes{display:flex;gap:6px;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
+  .modes button[aria-pressed=true]{background:var(--grape);color:#fff}
+  /* ---------- reminders ---------- */
+  .rem-row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  ul.rems{list-style:none}
+  ul.rems li{display:flex;align-items:center;gap:10px;border:2px dashed var(--ink);border-radius:13px;padding:7px 9px;margin-bottom:8px;background:#fffbee;font-weight:700;font-size:.88rem}
+  ul.rems li.fired{background:#eee;border-style:solid;opacity:.6}
+  .rem-time{background:var(--sun);border:2px solid var(--ink);border-radius:999px;padding:2px 9px;font-size:.76rem;font-weight:800}
+  /* ---------- toast & confetti & modal ---------- */
+  .toast{
+    position:fixed;left:50%;bottom:18px;transform:translate(-50%,120px);
+    background:var(--ink);color:#fff;font-weight:700;padding:10px 16px;border-radius:15px;
+    border:3px solid #fff;box-shadow:var(--shadow);transition:transform .3s ease;z-index:50;
+    max-width:88vw;text-align:center;font-size:.88rem;
+  }
+  .toast.show{transform:translate(-50%,0)}
+  .confetti{position:fixed;top:-30px;font-size:20px;z-index:40;animation:fall linear forwards;pointer-events:none}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+  .overlay{position:fixed;inset:0;background:rgba(36,31,61,.55);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px;border-radius:24px}
+  .modal{background:var(--paper);border:3px solid var(--ink);border-radius:22px;box-shadow:var(--shadow);padding:20px;width:100%;max-width:330px;text-align:center}
+  .modal h2{margin-bottom:6px;font-size:1.2rem;font-weight:800}
+  .modal p{font-weight:600;margin-bottom:13px;font-size:.9rem}
+  .modal textarea{width:100%;border:3px solid var(--ink);border-radius:13px;padding:10px;font:inherit;font-weight:600;min-height:105px;resize:vertical;margin-bottom:12px}
+  /* ---------- angry idle eye ---------- */
+  .eye.angry .lid{top:-52%;background:#f6a4a4}
+  .eye.angry .iris{filter:hue-rotate(105deg) saturate(1.6)}
+  .eye.angry{animation:jitter .5s linear infinite}
+  /* ---------- calendar & stats ---------- */
+  .cal-overlay{position:fixed;inset:0;background:rgba(36,31,61,.55);display:flex;align-items:center;justify-content:center;z-index:25;padding:12px;border-radius:24px}
+  .cal-panel{background:var(--paper);border:3px solid var(--ink);border-radius:20px;box-shadow:var(--shadow);width:100%;max-width:370px;padding:14px;max-height:94%;overflow-y:auto}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:6px}
+  .cal-head b{flex:1;text-align:center;font-size:.95rem}
+  .kpi-box{border:2px solid var(--ink);border-radius:12px;padding:8px 10px;margin-bottom:10px;background:#fff}
+  .kpi-top{display:flex;justify-content:space-between;font-weight:800;font-size:.8rem}
+  .kpi-label{font-size:.72rem;font-weight:800;color:#8b84ad;margin-top:3px}
+  .stats-row{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .stat{flex:1;min-width:76px;border:2px solid var(--ink);border-radius:12px;padding:6px 4px;text-align:center;background:#fff}
+  .stat b{display:block;font-size:1rem}
+  .stat span{font-size:.6rem;font-weight:800;color:#8b84ad;text-transform:uppercase;letter-spacing:.4px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-dow{font-size:.62rem;font-weight:800;text-align:center;color:#8b84ad;padding:2px 0}
+  .cal-cell{
+    aspect-ratio:1;border:2px solid transparent;border-radius:10px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-weight:800;font-size:.76rem;cursor:pointer;background:#f3f0fc;line-height:1.1;
+  }
+  .cal-cell:hover{border-color:var(--ink)}
+  .cal-cell.blank{background:none;cursor:default;border:none}
+  .cal-cell.today{border-color:var(--grape)}
+  .cal-cell.perfect{background:var(--sun)}
+  .cal-cell .pct{font-size:.54rem;font-weight:800;color:#6d669a}
+  .cal-cell .fire{font-size:.62rem}
+  .cal-legend{font-size:.66rem;font-weight:700;color:#8b84ad;text-align:center;margin-top:8px}
+  .hidden{display:none !important}
+  footer{text-align:center;font-size:.72rem;font-weight:700;color:#7d76a0;padding:2px 14px 12px;flex:0 0 auto}
+  @media (prefers-reduced-motion: reduce){
+    .eye.alarmed{animation:none}
+    .confetti{display:none}
+    .lid,.iris,.progress-fill,.toast{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="widget" id="widget">
+
+  <!-- Eye stage: dragging here moves the whole window -->
+  <div class="stage" id="stage">
+    <div class="grip" title="Drag to move"></div>
+    <div class="topbtns">
+      <button class="iconbtn ghost" id="compactBtn" title="Mini / full widget">🗕</button>
+      <button class="iconbtn ghost" id="hideBtn" title="Hide to tray">✕</button>
+      <button class="iconbtn ghost" id="calBtn" title="Calendar, streaks & productivity">📅</button>
+      <button class="iconbtn ghost" id="strictBtn" title="Strict mode: Blink gets angry and nags when you're idle">😤</button>
+    </div>
+    <div class="streak" id="streak" title="Days in a row with every task done">🔥 0</div>
+    <div class="eye-wrap" id="eyeWrap">
+      <div class="brow"></div>
+      <div class="eye" id="eye">
+        <div class="iris" id="iris"><div class="pupil"><div class="glint"></div></div></div>
+        <div class="lid"></div>
+      </div>
+    </div>
+    <div class="bubble" id="bubble">…</div>
+    <div class="mini-timer"><span id="miniFace">25:00</span><button class="small leaf" id="miniStart">▶</button></div>
+    <h1>Blink is watching you work 👀</h1>
+  </div>
+
+  <!-- Date bar -->
+  <div class="datebar">
+    <button class="ghost small" id="prevDay" aria-label="Previous day">‹</button>
+    <div class="date-label"><span id="dateLabel"></span><span class="chip hidden" id="todayChip">back to today</span></div>
+    <button class="ghost small" id="nextDay" aria-label="Next day">›</button>
+  </div>
+
+  <div class="scroll"><div class="body">
+
+    <!-- Tasks -->
+    <div class="card">
+      <h2>📝 Plan for the day <span id="taskCount" style="margin-left:auto;font-size:.78rem;color:#8b84ad"></span></h2>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="task-row">
+        <input type="text" id="taskInput" placeholder="What needs doing?" maxlength="120">
+        <button class="grape" id="addTask">Add</button>
+      </div>
+      <ul class="tasks" id="taskList"></ul>
+      <div class="empty hidden" id="taskEmpty">Nothing here yet. Blink is judging you slightly.</div>
+      <button class="carry hidden" id="carryBtn">➡️ Move unfinished tasks to tomorrow</button>
+    </div>
+
+    <!-- Timer -->
+    <div class="card">
+      <h2>⏱️ Focus timer</h2>
+      <div class="modes">
+        <button class="small" data-mins="25" aria-pressed="true">Focus 25</button>
+        <button class="small" data-mins="50" aria-pressed="false">Deep 50</button>
+        <button class="small" data-mins="5" aria-pressed="false">Break 5</button>
+        <button class="small" data-mins="15" aria-pressed="false">Break 15</button>
+      </div>
+      <div class="timer-face" id="timerFace">25:00</div>
+      <div class="timer-btns">
+        <button class="leaf" id="timerStart">Start</button>
+        <button class="ghost" id="timerReset">Reset</button>
+      </div>
+    </div>
+
+    <!-- Reminders -->
+    <div class="card">
+      <h2>🔔 Reminders</h2>
+      <div class="rem-row">
+        <input type="time" id="remTime">
+        <input type="text" id="remText" placeholder="Remind me to…" maxlength="80">
+        <button id="addRem">Set</button>
+      </div>
+      <ul class="rems" id="remList"></ul>
+      <div class="empty hidden" id="remEmpty">No reminders. Living dangerously.</div>
+    </div>
+
+  </div></div>
+  <footer>Drag the eye to move · 🗕 mini mode · ✕ hides to tray · saved every day of the year ✨</footer>
+
+  <!-- Calendar & productivity -->
+  <div class="cal-overlay hidden" id="calOverlay">
+    <div class="cal-panel">
+      <div class="cal-head">
+        <button class="ghost small" id="calPrev" aria-label="Previous month">‹</button>
+        <b id="calTitle"></b>
+        <button class="ghost small" id="calNext" aria-label="Next month">›</button>
+        <button class="ghost small" id="calClose" aria-label="Close calendar">✕</button>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-top"><span>📈 Productivity (last 30 days)</span><span id="kpiScore">–</span></div>
+        <div class="progress-track" style="height:12px;margin:6px 0 2px"><div class="progress-fill" id="kpiFill"></div></div>
+        <div class="kpi-label" id="kpiLabel"></div>
+      </div>
+      <div class="stats-row">
+        <div class="stat"><b id="stCur">0</b><span>🔥 streak</span></div>
+        <div class="stat"><b id="stBest">0</b><span>🏆 best</span></div>
+        <div class="stat"><b id="stDone">0</b><span>✅ done/mo</span></div>
+        <div class="stat"><b id="stAvg">–</b><span>📊 avg/mo</span></div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend">🟡 = perfect day 🔥 · % = completion rate · click a day to open it</div>
+    </div>
+  </div>
+
+  <!-- Onboarding -->
+  <div class="overlay" id="onboard">
+    <div class="modal">
+      <div style="font-size:2.2rem">👋</div>
+      <h2 id="obTitle">Hi! I'm Blink.</h2>
+      <p id="obText">I'll sit on your desk, stare at you lovingly, and guard your to-do list. What should I call you?</p>
+      <input type="text" id="obName" placeholder="Your name" maxlength="30" style="width:100%;margin-bottom:12px">
+      <textarea id="obTasks" class="hidden" placeholder="One task per line, e.g.&#10;Finish report&#10;Email Sam&#10;Stretch for 5 min"></textarea>
+      <button class="grape" id="obNext">Nice to meet you →</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="renderer.js"></script>
+</body>
+</html>
